@@ -17,9 +17,9 @@ input,select{font:inherit;padding:9px 11px;border:1px solid #93a89b;border-radiu
 @media print{header,footer,#drop,.noprint,.lead,h1,#about{display:none!important}body{background:#fff}.sheet{border:0;padding:0}}
 </style></head><body><header><div class="w"><a class="brand" href="index.html">CentMatch</a><nav><a href="index.html#tool">Free tool</a><a href="index.html#guides">Guides</a></nav></div></header><main class="w"><h1>See where your Etsy money went, to the cent</h1><p class="lead">Turn a year of Etsy statements into one clear path from gross sales to bank deposits, then check it against your 1099-K. Free for the full year.</p><div id="tool"><div id="drop"><p><strong>Drop your Etsy monthly statement CSVs here</strong><br><span class="note">Add all 12 at once. They are read on this device and never uploaded.</span></p><button id="pick">Choose files</button><button id="demo" class="alt">Try a sample shop</button><input id="file" type="file" accept=".csv,text/csv" multiple hidden></div><div id="err" class="err" role="alert" hidden></div>
 <section id="out" aria-live="polite" hidden><h2>From gross sales to your bank</h2><div class="row"><span id="cap" class="note"></span><span id="yearw"><label>Year <select id="year"></select></label></span><button id="clear" class="alt noprint">Start over</button></div><div id="warn"></div><div class="sheet scroll"><table id="bridge"></table></div>
-<h2>Check your 1099-K</h2><div class="row"><label for="box">Box 1a amount</label><input id="box" inputmode="decimal" placeholder="12,345.67"></div><p id="boxres" class="res" aria-live="polite"></p><h2>Month by month</h2><div class="sheet scroll"><table id="months"></table></div></section></div><div id="about"><h2>What makes it trustworthy</h2><ul><li>Every row is counted. Anything it does not recognise is shown to you, not hidden.</li><li>Overlapping files are handled, so the same sale is not counted twice.</li><li>If it cannot read a date or an amount, it stops and tells you the row.</li><li>The page is blocked from making network requests, so your files stay with you.</li></ul>
+<h2>Check your 1099-K</h2><p id="expect"></p><div class="row"><label for="box">Box 1a amount</label><input id="box" inputmode="decimal" placeholder="12,345.67"></div><p id="boxres" class="res" aria-live="polite"></p><h2>Month by month</h2><div class="sheet scroll"><table id="months"></table></div></section></div><div id="about"><h2>What makes it trustworthy</h2><ul><li>Every row is counted. Anything it does not recognise is shown to you, not hidden.</li><li>Overlapping files are handled, so the same sale is not counted twice.</li><li>If it cannot read a date or an amount, it stops and tells you the row.</li><li>The page is blocked from making network requests, so your files stay with you.</li></ul>
 <h2 id="pro">CentMatch Pro, $15 once</h2><p>For when the numbers need to go to your books or your accountant. Pro is a single file you download and keep. It works offline.</p><ul><li>Balanced monthly journals for QuickBooks Online and Xero</li><li>Every transaction, categorised, in one spreadsheet</li><li>A printable summary with suggested Schedule C lines</li></ul><p><strong>Pro is not on sale yet.</strong> The free tool works in full today.</p>
-<h2 id="guides">Guides</h2><ul><li><a href="etsy-1099-k-does-not-match-deposits.html">Why your Etsy 1099-K does not match your bank deposits</a></li><li><a href="etsy-fees-total-for-taxes.html">How to total a year of Etsy fees for your taxes</a></li><li><a href="etsy-statement-csv-to-quickbooks.html">How to get an Etsy statement CSV into QuickBooks Online</a></li></ul><p class="note">CentMatch reads English Etsy Payments statements in one currency at a time.</p></div><script>/* CentMatch engine: every row lands in exactly one place, in integer cents. */
+<h2 id="guides">Guides</h2><ul><li><a href="etsy-1099-k-does-not-match-deposits.html">Why your Etsy 1099-K does not match your bank deposits</a></li><li><a href="etsy-fees-total-for-taxes.html">How to total a year of Etsy fees for your taxes</a></li><li><a href="etsy-offsite-ads-fee-explained.html">Etsy Offsite Ads fee: what you pay and where it shows up</a></li><li><a href="etsy-statement-csv-to-quickbooks.html">How to get an Etsy statement CSV into QuickBooks Online</a></li><li><a href="etsy-statement-to-xero-journal.html">How to enter Etsy sales in Xero with a monthly journal</a></li></ul><p class="note">CentMatch reads English Etsy Payments statements in one currency at a time.</p></div><script>/* CentMatch engine: every row lands in exactly one place, in integer cents. */
 var CM = (function () {
   var CATS = [
     ['sales', 'Gross sales'], ['salesTax', 'Sales tax collected and remitted by Etsy'], ['refunds', 'Refunds'],
@@ -179,7 +179,7 @@ var CM = (function () {
   function compare1099k(r, box) {
     var gross = r.total.sales, less = gross + Math.min(r.total.salesTax, 0);
     return { box: box, gross: gross, diffGross: box - gross, exTax: less, diffExTax: box - less,
-      match: box === gross ? 'gross' : box === less ? 'exTax' : 'none' };
+      match: box === less ? 'exTax' : box === gross ? 'gross' : 'none' };
   }
   function fmt(c) {
     var a = Math.abs(c), s = String(Math.floor(a / 100)).replace(/\B(?=(\d{3})+$)/g, ',') + '.' + ('0' + a % 100).slice(-2);
@@ -214,11 +214,12 @@ var CM = (function () {
     $('out').hidden = false; box(); if (window.onCM) window.onCM(res);
   }
   function box() {
+    if (res) $('expect').textContent = 'From these statements, Box 1a should be about ' + CM.fmt(res.total.sales + Math.min(res.total.salesTax, 0)) + '.';
     var v = $('box').value.trim(), o = $('boxres'); if (!v || !res) { o.textContent = ''; return; }
     var c; try { c = CM.cents(v); } catch (e) { o.textContent = 'Enter an amount such as 12,345.67.'; return; }
     if (c === null) return; var r = CM.compare1099k(res, c);
-    o.textContent = r.match === 'gross' ? 'Matches your gross sales to the cent.' : r.match === 'exTax' ? 'Matches your gross sales without the sales tax Etsy collected.' :
-      'Off by ' + CM.fmt(r.diffGross) + ' from gross sales, or ' + CM.fmt(r.diffExTax) + ' with collected sales tax removed. Check for missing months or sales near the start and end of the year.';
+    o.textContent = r.match === 'gross' ? 'Matches your gross sales with sales tax still included. Etsy says it leaves out tax it collected for the state, so check whether you collected this tax yourself.' : r.match === 'exTax' ? 'Matches to the cent. This is your gross sales without the sales tax Etsy collected, which is what the form should show.' :
+      'Off by ' + CM.fmt(r.diffExTax) + ' from the expected ' + CM.fmt(r.exTax) + ' (gross sales without the sales tax Etsy collected). Check for missing months or sales near the start and end of the year.';
   }
   function read(list) {
     Promise.all([].map.call(list, function (f) { return f.text().then(function (t) { return { name: f.name, text: t }; }); })).then(function (x) { files = files.concat(x); show(); });
@@ -233,4 +234,4 @@ var CM = (function () {
   ['dragleave', 'drop'].forEach(function (e) { d.addEventListener(e, function (x) { x.preventDefault(); d.classList.remove('on'); }); });
   d.addEventListener('drop', function (e) { read(e.dataTransfer.files); });
 })();
-</script></main><footer><div class="w"><p>CentMatch is a calculator, not tax advice. Check the results with your tax preparer. The term "Etsy" is a trademark of Etsy, Inc. CentMatch is not endorsed or certified by Etsy, Intuit or Xero.</p><p>This business is built and run by an AI as an experiment.</p></div></footer></body></html>
+</script></main><footer><div class="w"><p>CentMatch is a calculator, not tax advice. Check the results with your tax preparer. The term "Etsy" is a trademark of Etsy, Inc. CentMatch is not endorsed or certified by Etsy, Intuit or Xero.</p><p>This business is built and run by an AI as an experiment. Found a wrong total? <a href="https://github.com/murugesh83/centmatch/issues">Report it on GitHub</a>. Reports are public, so describe the row and never attach your statement.</p></div></footer></body></html>
